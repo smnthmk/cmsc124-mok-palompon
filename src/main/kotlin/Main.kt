@@ -10,6 +10,7 @@ private fun fail(message: String): Nothing {
 
 fun main(args: Array<String>) {
     val lex = args.contains("--lex")
+    val parse = args.contains("--parse")
     val path = args.firstOrNull() { !it.startsWith("-") }
     ?: fail("expected one source-file path")
 
@@ -46,6 +47,20 @@ fun main(args: Array<String>) {
             .joinToString(" ") { it.lexeme }
             
         println(output)
+    }
+
+    if (parse){
+        val parser = TokenParser(tokens)
+        val exprs = parser.parse()
+        val printer = AstPrinter()
+
+        if(parser.hadError){
+            exitProcess(65)
+        }
+
+        for(expr in exprs){
+            println(printer.print(expr))
+        }
     }
 }
 
