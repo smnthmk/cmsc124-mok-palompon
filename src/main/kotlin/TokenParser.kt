@@ -70,12 +70,10 @@ class TokenParser(private val tokens: List<Token>){
         throw error(peek(), message)
     }
 
-    fun error(token: Token, message: String): ParseError{
+    fun error(token: Token, message: String): ParseError {
         hadError = true
-        var where = if(token.type == TokenType.EOF) "At the end" else "at '${token.lexeme}'"
-
-        System.err.println("Error at line ${token.line} $where : $message")
-
+        val where = if (token.type == TokenType.EOF) "end" else "'${token.lexeme}'"
+        System.err.println("[line ${token.line}] Error at $where: $message")
         return ParseError()
     }
 
