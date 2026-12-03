@@ -16,6 +16,10 @@ class TokenScanner(val input: String){
         "true" to TokenType.TRUE,
         "false" to TokenType.FALSE,
         "nil" to TokenType.NIL
+        "fn" to TokenType.FN,
+        "val" to TokenType.VAL,
+        "ret" to TokenType.RET,
+        "err" to TokenType.ERR
     )
 
 
