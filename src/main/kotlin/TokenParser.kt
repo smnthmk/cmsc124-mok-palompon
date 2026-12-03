@@ -18,14 +18,52 @@ class TokenParser(private val tokens: List<Token>){
         return tokens[current-1]
     }
 
-    fun match(vararg types: TokenType): Boolean = TODO() //advance if match
-    fun check(type: TokenType): Boolean = TODO() // return true without consuming
+    fun match(vararg types: TokenType): Boolean {
+        for (type in types) {
+            if (check(type)) {
+                advance()
+                return true
+            }
+        }
+        return false
+    }
 
-    fun expression(): Expr = TODO() 
-    fun equality(): Expr = TODO()
-    fun comparison(): Expr = TODO()
-    fun term(): Expr = TODO()
+    fun check(type: TokenType): Boolean {
+        if (isAtEnd()) return false
+        return peek().type == type
+    }
 
+    fun expression(): Expr = equality()
+
+    fun equality(): Expr {
+        var expr = comparison()
+        while (match(TokenType.BANG_EQUAL, TokenType.EQUAL_EQUAL)) {
+            val operator = previous()
+            val right = comparison()
+            expr = Expr.Binary(expr, operator, right)
+        }
+        return expr
+    }
+
+    fun comparison(): Expr {
+        var expr = term()
+        while (match(TokenType.GREATER, TokenType.GREATER_EQUAL, TokenType.LESS, TokenType.LESS_EQUAL)) {
+            val operator = previous()
+            val right = term()
+            expr = Expr.Binary(expr, operator, right)
+        }
+        return expr
+    }
+
+    fun term(): Expr {
+        var expr = factor()
+        while (match(TokenType.MINUS, TokenType.PLUS)) {
+            val operator = previous()
+            val right = factor()
+            expr = Expr.Binary(expr, operator, right)
+        }
+        return expr
+    }
 
     fun consume(type: TokenType, message: String): Token{
         if(check(type)) return advance()
