@@ -24,29 +24,12 @@ fun main(args: Array<String>) {
     val tokens = scanner.scanTokens()
 
     if (scanner.errorOccured) {
-        val errorOutput = tokens.filter {it.type != TokenType.EOF}
-
-        System.err.println("XXXXXX ERR TOKEN DUMP XXXXXX")
-
-        errorOutput.forEach{
-                errorToken ->
-            when(errorToken.type){
-                TokenType.ERROR -> System.err.println(errorToken.lexeme)
-                else -> System.err.println(errorToken)
-            }
-        }
-
-        System.err.println("XXXXXXXXXXXXXXXXXXXXXXXXXXXX")
-
         exitProcess(65)
     }
 
     if (lex) {
-        val output = tokens
-            .filter { it.type != TokenType.EOF }
-            .joinToString(" ") { it.lexeme }
-            
-        println(output)
+        for (token in tokens) {
+            println("Token(type=${token.type}, lexeme=${token.lexeme}, literal=${token.literal}, line=${token.line})")}
     }
 
     if (parse){
