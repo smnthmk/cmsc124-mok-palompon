@@ -1,0 +1,6 @@
+{
+  "ext": ".mp",
+  "flag": "--parse",
+  "mode": "sidecar",
+  "comment_prefix": "^^"
+}
