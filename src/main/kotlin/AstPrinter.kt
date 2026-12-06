@@ -5,6 +5,7 @@ class AstPrinter{
         is Expr.Grouping -> parenthesize("group", expr.expression)
         is Expr.Literal -> expr.value?.toString() ?: "nil"
         is Expr.Unary -> parenthesize(expr.operator.lexeme, expr.right)
+        is Expr.Variable -> expr.name.lexeme
     }
 
     fun parenthesize(name: String, vararg exprs: Expr): String{
