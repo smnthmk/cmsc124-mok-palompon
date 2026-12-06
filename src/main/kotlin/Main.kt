@@ -48,10 +48,9 @@ fun main(args: Array<String>) {
         }
 
         if (lex) {
-            val output = tokens
-                .filter { it.type != TokenType.EOF }
-                .joinToString(" ") { it.lexeme }
-            println(output)
+            for (token in tokens){
+                println("Token(type=${token.type}, lexeme=${token.lexeme}, literal=${token.literal}, line=${token.line})")
+                }
         }
 
         val printer = AstPrinter()
@@ -59,9 +58,9 @@ fun main(args: Array<String>) {
             println(printer.print(expr))
         }
     } else if (lex) {
-        val output = tokens
-            .filter { it.type != TokenType.EOF }
-            .joinToString(" ") { it.lexeme }
-        println(output)
+        for (token in tokens){
+                println("Token(type=${token.type}, lexeme=${token.lexeme}, literal=${token.literal}, line=${token.line})")
+                }
     }
 }
+
