@@ -19,4 +19,8 @@ sealed interface Expr{
         val right: Expr
     ) : Expr
 
+    data class Variable(
+        val name: Token
+    ) : Expr
+
 }

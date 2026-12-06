@@ -2,20 +2,22 @@ class TokenScanner(val input: String) {
     var current = 0
     var col = 1
     var line = 1
-    val symbolTable = mutableMapOf<String, String>()
     var c: Char = ' '
-    var symbolID = 1
     var errorOccured = false
 
     val keywords = mapOf(
         "var" to TokenType.VAR,
-        "print" to TokenType.PRINT,
         "if" to TokenType.IF,
         "else" to TokenType.ELSE,
         "while" to TokenType.WHILE,
         "true" to TokenType.TRUE,
         "false" to TokenType.FALSE,
-        "nil" to TokenType.NIL
+        "nil" to TokenType.NIL,
+        "fn" to TokenType.FN,
+        "val" to TokenType.VAL,
+        "ret" to TokenType.RET,
+        "and" to TokenType.AND,
+        "or" to TokenType.OR
     )
 
     fun isAtEnd(): Boolean {
@@ -61,11 +63,7 @@ class TokenScanner(val input: String) {
 
                     val type = keywords[lexemestr] ?: TokenType.IDENTIFIER
 
-                    if (type == TokenType.IDENTIFIER && !symbolTable.containsKey(lexemestr)) {
-                        symbolTable[lexemestr] = "S${symbolID++}"
-                    }
-
-                    tokens.add(Token(type, lexemestr, null, startCol, line))
+                    tokens.add(Token(type, lexemestr,null, startCol, line))
                 }
 
                 c.isDigit() -> {
@@ -74,11 +72,26 @@ class TokenScanner(val input: String) {
                     while (peek().isDigit()) {
                         lexemestr += advance()
                     }
+                    if(peek() == '.'){
+                        val next = input.getOrNull(current + 1)
+                        if(next != null && next.isDigit()){
+                            lexemestr += advance()          // consume '.'
+                            while(peek().isDigit()){
+                                lexemestr += advance()
+                            }
+                        }
+                    }
                     tokens.add(Token(TokenType.NUMBER, lexemestr, lexemestr.toDouble(), startCol, line))
                 }
 
-                c == '<' -> {
-                    if (peek() == '=') {
+                c == '<' ->{
+                    if(peek() == '-'){
+                        advance()
+                        tokens.add(Token(TokenType.ASSIGN, "<-", null, startCol, line))
+                    }else if(peek() == '>'){
+                        advance()
+                        tokens.add(Token(TokenType.TERMINATOR, "<>", null, startCol, line))
+                    }else if(peek() == '='){
                         advance()
                         tokens.add(Token(TokenType.LESS_EQUAL, "<=", null, startCol, line))
                     } else {
@@ -90,10 +103,7 @@ class TokenScanner(val input: String) {
                     if (peek() == '=') {
                         advance()
                         tokens.add(Token(TokenType.GREATER_EQUAL, ">=", null, startCol, line))
-                    } else if (peek() == '>') {
-                        advance()
-                        tokens.add(Token(TokenType.PRINT, ">>", null, startCol, line))
-                    } else {
+                    }else{
                         tokens.add(Token(TokenType.GREATER, ">", null, startCol, line))
                     }
                 }
@@ -132,7 +142,7 @@ class TokenScanner(val input: String) {
                     }
 
                     if (isAtEnd()) {
-                        System.err.println("Unterminated string at line: $startLine")
+                        tokens.add(Token(TokenType.ERROR, "Unterminated string at line: $startLine", null, startCol, startLine))
                         errorOccured = true
                     } else {
                         advance()
@@ -140,40 +150,89 @@ class TokenScanner(val input: String) {
                     }
                 }
 
-                c == '/' -> {
-                    if (peek() == '/') {
-                        while (peek() != '\n' && !isAtEnd()) {
-                            advance()
-                        }
-                    } else {
-                        tokens.add(Token(TokenType.SLASH, "/", null, startCol, line))
-                    }
-                }
-
+                // comments
                 c == '^' -> {
-                    if (peek() == '^') {
+                    val startLine = line
+                    if(peek() == '^'){
                         advance()
-                        while (peek() != '\n' && !isAtEnd()) {
+                        if(peek() == '^'){
                             advance()
+                            var closed = false
+                            while(!isAtEnd()){
+                                if(peek() == '^' &&
+                                   current + 1 < input.length && input[current + 1] == '^' &&
+                                   current + 2 < input.length && input[current + 2] == '^'){
+                                    advance()
+                                    advance()
+                                    advance()
+                                    closed = true
+                                    break
+                                }
+                                val ch = advance()
+                                if(ch == '\n'){
+                                    line++
+                                    col = 1
+                                }
+                            }
+                            if(!closed){
+                                tokens.add(Token(TokenType.ERROR, "Unterminated block comment at line: $startLine", null, startCol, startLine))
+                                errorOccured = true
+                            }
+                        }else{
+                            while(!isAtEnd() && peek() != '\n'){
+                                advance()
+                            }
                         }
-                    } else {
-                        System.err.println("Invalid Char: $c at line: $line")
+                    }else{
+                        tokens.add(Token(TokenType.ERROR, "Invalid Char: ^ at line: $line", null, startCol, line))
                         errorOccured = true
                     }
                 }
 
-                c == ';' -> tokens.add(Token(TokenType.SEMICOLON, ";", null, startCol, line))
-                c == '(' -> tokens.add(Token(TokenType.LEFT_PAREN, "(", null, startCol, line))
+                c == ';' -> tokens.add(Token(TokenType.SEMICOLON, ";",null, startCol, line))
+                c == '(' -> tokens.add(Token(TokenType.LEFT_PAREN, "(",null, startCol, line))
                 c == ')' -> tokens.add(Token(TokenType.RIGHT_PAREN, ")", null, startCol, line))
-                c == '+' -> tokens.add(Token(TokenType.PLUS, "+", null, startCol, line))
-                c == '-' -> tokens.add(Token(TokenType.MINUS, "-", null, startCol, line))
-                c == '*' -> tokens.add(Token(TokenType.STAR, "*", null, startCol, line))
+                c == '+' ->{
+                    if(peek() == '<'){
+                        advance()
+                        tokens.add(Token(TokenType.PLUS_ASSIGN, "+<", null, startCol, line))
+                    }else{
+                        tokens.add(Token(TokenType.PLUS, "+", null, startCol, line))
+                    }
+                }
+                c == '-' ->{
+                    if(peek() == '>'){
+                        advance()
+                        tokens.add(Token(TokenType.PIPE, "->", null, startCol, line))
+                    }else if(peek() == '<'){
+                        advance()
+                        tokens.add(Token(TokenType.MINUS_ASSIGN, "-<", null, startCol, line))
+                    }else{
+                        tokens.add(Token(TokenType.MINUS, "-", null, startCol, line))
+                    }
+                }
+                c == '*' ->{
+                    if(peek() == '<'){
+                        advance()
+                        tokens.add(Token(TokenType.STAR_ASSIGN, "*<", null, startCol, line))
+                    }else{
+                        tokens.add(Token(TokenType.STAR, "*", null, startCol, line))
+                    }
+                }
+                c == '/' ->{
+                    if(peek() == '<'){
+                        advance()
+                        tokens.add(Token(TokenType.SLASH_ASSIGN, "/<", null, startCol, line))
+                    }else{
+                        tokens.add(Token(TokenType.SLASH, "/", null, startCol, line))
+                    }
+                }
                 c == '{' -> tokens.add(Token(TokenType.LEFT_BRACE, "{", null, startCol, line))
                 c == '}' -> tokens.add(Token(TokenType.RIGHT_BRACE, "}", null, startCol, line))
                 c == '?' -> tokens.add(Token(TokenType.QUESTION, "?", null, startCol, line))
 
                 else -> {
-                    System.err.println("Invalid Char: $c at line: $line")
+                    tokens.add(Token(TokenType.ERROR, "Invalid Char: $c at line: $line", null, startCol, line))
                     errorOccured = true
                 }
             }
