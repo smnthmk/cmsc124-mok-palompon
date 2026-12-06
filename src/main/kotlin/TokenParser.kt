@@ -12,7 +12,7 @@ class TokenParser(private val tokens: List<Token>){
     }
     fun advance(): Token{
         if(!isAtEnd()) current++
-        return previous()
+        return if (current > 0) tokens[current - 1] else tokens[0]
     }
     fun previous(): Token{
         return tokens[current-1]
@@ -33,7 +33,45 @@ class TokenParser(private val tokens: List<Token>){
         return peek().type == type
     }
 
-    fun expression(): Expr = equality()
+    fun expression(): Expr = assignment()
+
+    fun assignment(): Expr {
+        val expr = pipe()
+        if (match(TokenType.ASSIGN, TokenType.PLUS_ASSIGN, TokenType.MINUS_ASSIGN,
+                TokenType.STAR_ASSIGN, TokenType.SLASH_ASSIGN)) {
+            val op = previous()
+            val value = assignment()       // right-assoc
+            return Expr.Binary(expr, op, value)
+        }
+        return expr
+    }
+
+    fun pipe(): Expr {
+        var expr = logic_or()
+        while (match(TokenType.PIPE)) {
+            val op = previous()
+            expr = Expr.Binary(expr, op, logic_or())
+        }
+        return expr
+    }
+
+    fun logic_or(): Expr {
+        var expr = logic_and()
+        while (match(TokenType.OR)) {
+            val op = previous()
+            expr = Expr.Binary(expr, op, logic_and())
+        }
+        return expr
+    }
+
+    fun logic_and(): Expr {
+        var expr = equality()
+        while (match(TokenType.AND)) {
+            val op = previous()
+            expr = Expr.Binary(expr, op, equality())
+        }
+        return expr
+    }
 
     fun equality(): Expr {
         var expr = comparison()
@@ -77,13 +115,18 @@ class TokenParser(private val tokens: List<Token>){
         return ParseError()
     }
 
-    fun synchronize(){
+    fun synchronize() {
         advance()
-
-        while(!isAtEnd()){
-            if(previous().type ==  TokenType.SEMICOLON) return
-
-            advance()
+        while (!isAtEnd()) {
+            when (previous().type) {
+                TokenType.TERMINATOR -> return
+                else -> {}
+            }
+            when (peek().type) {
+                TokenType.VAR, TokenType.VAL, TokenType.FN, TokenType.IF,
+                TokenType.WHILE, TokenType.RET, TokenType.LEFT_BRACE, TokenType.RIGHT_BRACE -> return
+                else -> advance()
+            }
         }
     }
 
@@ -116,12 +159,11 @@ class TokenParser(private val tokens: List<Token>){
         match(TokenType.STRING) -> Expr.Literal(previous().literal)
         match(TokenType.LEFT_PAREN) -> {
             val expr = expression()
-            consume(TokenType.RIGHT_PAREN, "needs ')' after expression")
+            consume(TokenType.RIGHT_PAREN, "Expect ')' after expression.")
             Expr.Grouping(expr)
         }
-        else -> throw error(peek(), "needs to be an expression")
-
-
+        match(TokenType.IDENTIFIER) -> Expr.Variable(previous())
+        else -> throw error(peek(), "Expect expression.")
     }
 
     fun parse(): List<Expr>{
@@ -130,7 +172,7 @@ class TokenParser(private val tokens: List<Token>){
         while(!isAtEnd()){
             try{
                 expressions.add(expression())
-                match(TokenType.SEMICOLON) //do we need this so it consumes since optional semicolon?
+                match(TokenType.TERMINATOR)
 
             }catch(error: ParseError){
                 synchronize()
@@ -138,6 +180,5 @@ class TokenParser(private val tokens: List<Token>){
         }
         return expressions
     }
-
 
 }
