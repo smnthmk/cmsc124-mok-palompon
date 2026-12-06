@@ -10,8 +10,9 @@ private fun fail(message: String): Nothing {
 
 fun main(args: Array<String>) {
     val lex = args.contains("--lex")
-    val path = args.firstOrNull { !it.startsWith("-") }
-        ?: fail("expected one source-file path")
+    val parse = args.contains("--parse")
+    val path = args.firstOrNull() { !it.startsWith("-") }
+    ?: fail("expected one source-file path")
 
     val source = try {
         Files.readString(Path.of(path), StandardCharsets.UTF_8)
@@ -30,4 +31,19 @@ fun main(args: Array<String>) {
         for (token in tokens) {
             println("Token(type=${token.type}, lexeme=${token.lexeme}, literal=${token.literal}, line=${token.line})")}
     }
+
+    if (parse){
+        val parser = TokenParser(tokens)
+        val exprs = parser.parse()
+        val printer = AstPrinter()
+
+        if(parser.hadError){
+            exitProcess(65)
+        }
+
+        for(expr in exprs){
+            println(printer.print(expr))
+        }
+    }
 }
+
