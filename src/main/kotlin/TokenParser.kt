@@ -41,7 +41,10 @@ class TokenParser(private val tokens: List<Token>){
                 TokenType.STAR_ASSIGN, TokenType.SLASH_ASSIGN)) {
             val op = previous()
             val value = assignment()       // right-assoc
-            return Expr.Binary(expr, op, value)
+            // only a name can be assigned to
+            if (expr is Expr.Variable) return Expr.Assign(expr.name, op, value)
+            error(op, "Invalid assignment target.")   // reported, not thrown: no resync needed
+            return expr
         }
         return expr
     }
@@ -175,6 +178,10 @@ class TokenParser(private val tokens: List<Token>){
                 match(TokenType.TERMINATOR)
 
             }catch(error: ParseError){
+                synchronize()
+            // nested too deeply for the host stack
+            }catch(overflow: StackOverflowError){
+                error(peek(), "Expression nested too deeply.")
                 synchronize()
             }
         }
