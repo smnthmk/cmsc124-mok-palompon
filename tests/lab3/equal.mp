@@ -1,0 +1,10 @@
+6 == 6 <>         ^^ expect: true
+6 == 7 <>         ^^ expect: false
+6 != 7 <>         ^^ expect: true
+"x" == "x" <>     ^^ expect: true
+"a" == "b" <>     ^^ expect: false
+"6" == "7" <>     ^^ expect: false
+nil == nil <>     ^^ expect: true
+1 == "1" <>       ^^ expect: false
+false == nil <>   ^^ expect: false
+true != "true" <> ^^ expect: true

@@ -1,0 +1,6 @@
+{
+  "ext": ".mp",
+  "flag": "--parse",
+  "mode": "inline",
+  "comment_prefix": "^^"
+}
