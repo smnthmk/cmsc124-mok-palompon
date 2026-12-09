@@ -188,4 +188,63 @@ class TokenParser(private val tokens: List<Token>){
         return expressions
     }
 
+    fun declaration(): Stmt?{
+        return try{
+            when{
+                match(TokenType.VAR) -> vardeclaration(isMutable = true)
+                match(TokenType.VAL) -> vardeclaration(isMutable = false)
+                else -> statement()
+            }
+        }catch(e: ParseError){
+            synchronize()
+            null
+        }
+    }
+
+    fun vardeclaration(isMutable: Boolean): Stmt{
+        var name = consume(TokenType.IDENTIFIER, "Expect variable name")
+        consume(TokenType.ASSIGN, "Expect <- after")
+
+
+
+        var inits = expression()
+
+        match(TokenType.TERMINATOR)
+        return Stmt.Var(name, inits, isMutable)
+    }
+
+    fun statement(): Stmt{
+        if(match(TokenType.LEFT_BRACE)) return Stmt.Block(block())
+        return exppressionstatement()
+    }
+
+    fun block(): List<Stmt>{
+        var statements = mutableListOf<Stmt>()
+
+        while(!check(TokenType.RIGHT_BRACE) && !isAtEnd()){
+            declaration()?.let{statements.add(it)}
+        }
+
+        consume(TokenType.RIGHT_BRACE, "Expect } after")
+        return statements
+    }
+
+    fun exppressionstatement(): Stmt{
+        var expr = expression()
+        match(TokenType.TERMINATOR)
+        return Stmt.Expression(expr)
+    }
+
+    fun parseprogram(): List<Stmt>{
+        var statements = mutableListOf<Stmt>()
+
+        while(!isAtEnd()){
+            declaration()?.let{statements.add(it)}
+        }
+
+        return statements
+    }
+
+
+
 }
