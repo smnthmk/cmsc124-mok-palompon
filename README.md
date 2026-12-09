@@ -334,7 +334,7 @@ Both return `nil`, and `--eval` and the REPL print the value of every expression
 
 ---
 
-## Errors and diagnostics
+Messages: `Expect expression.`, `Expect ')' after expression.`, `Invalid assignment target.`, `Expression nested too deeply.`
 
 Syntax errors:
 
