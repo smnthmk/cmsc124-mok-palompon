@@ -1,0 +1,1 @@
+"are you" - 67 <>   ^^ expect runtime error: Operands must be numbers.

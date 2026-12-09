@@ -1,5 +1,12 @@
 sealed interface Expr{
     
+    // assignment, the target is always a name
+    data class Assign(
+        val name: Token,
+        val operator: Token,
+        val value: Expr
+    ) : Expr
+
     data class Binary(
         val left: Expr,
         val operator: Token,

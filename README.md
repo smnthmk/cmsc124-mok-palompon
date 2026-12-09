@@ -1,10 +1,10 @@
-# MP Language
+# Mopal
 
 ## Overview
 
-MP is a compact, general-purpose language that uses ASCII typography — arrows, carets, and directional compounds — to make data flow visible in source code. It borrows familiar structure from Kotlin and Python (`var`/`val`, `fn`, braces, prefix-parenthesized parse output) while adding directional operators (`<-`, `->`, `+<`, `-<`, `*<`, `/<`) that carry both syntax and intent. The design bet: a program that reads like a flowchart is easier to reason about than one that reads like prose.
+Mopal (MP) is a compact, general-purpose language that uses ASCII typography — arrows, carets, and directional compounds — to make data flow visible in source code. It borrows familiar structure from Kotlin and Python (`var`/`val`, `fn`, braces, prefix-parenthesized parse output) while adding directional operators (`<-`, `->`, `+<`, `-<`, `*<`, `/<`) that carry both syntax and intent. The design bet: a program that reads like a flowchart is easier to reason about than one that reads like prose.
 
-**Status convention.** Parts marked *(planned, Lab N)* are specified but not implemented yet. Everything else describes what the implementation does today.
+**Status convention.** Parts marked *(planned, Lab N)* are specified but not implemented yet. Everything else describes what the implementation does today (through Lab 3).
 
 ## Host language and build
 
@@ -194,6 +194,21 @@ unary       → ( "-" | "!" ) unary | call ;
 
 Until then `unary` goes straight to `primary`, so `f(5)` parses as two expressions, `f` and `(5)`. The scanner also has no `,` token yet, so a comma is a scan error.
 
+### Statement grammar *(planned, Lab 4 onward)*
+
+```text
+program     → ( statement )* EOF ;
+statement   → decl | fnDecl | ifStmt | whileStmt | retStmt | block | exprStmt ;
+decl        → ( "var" | "val" ) IDENTIFIER "<-" expression "<>"? ;
+fnDecl      → "fn" IDENTIFIER "(" ( IDENTIFIER ( "," IDENTIFIER )* )? ")" block ;
+ifStmt      → "if" "(" expression ")" block ( "else" ( block | ifStmt ) )? ;
+whileStmt   → "while" "(" expression ")" block ;
+retStmt     → "ret" expression "<>"? ;
+block       → "{" ( statement )* "}" ;
+exprStmt    → expression "<>"? ;
+```
+
+Conditions are always parenthesized. Blocks are always braces. The dangling `else` binds to the nearest unmatched `if`. Today the parser's top level is a sequence of expressions only.
 
 ### Multiple expressions in one file
 
@@ -281,11 +296,45 @@ Only `false` and `nil` are falsey. `0`, `""`, and empty strings are **truthy**. 
 
 ### Scope and bindings
 
+Implemented (Lab 3):
+
+- **One global environment.** Name → binding, where each binding records whether it is mutable. In the REPL one environment lasts for the whole session, so bindings survive between lines.
+- **Pre-defined bindings:** `print` and `err`, both immutable.
+- **Undefined name:** runtime error (exit 70) when read (`Undefined variable 'x'.`).
+- **Assignment is strict:** the name must already exist (`Undefined variable 'x'.` otherwise) and must be mutable (`Cannot assign to immutable 'x'.`). Compound forms read the current value, apply the operator, and store the result. An assignment evaluates to the new value.
+- **Assigning to a non-name:** `1 <- 2` is a static error at parse time (`Invalid assignment target.`, exit 65).
+- Because declarations do not exist yet, no user-defined variable can be created, so every assignment to a user name currently fails.
+
+Planned (Lab 4):
+
+- **Mutable declaration:** `var name <- expr` introduces a rebindable binding.
+- **Immutable declaration:** `val name <- expr` introduces a binding that cannot be reassigned. Assigning to a `val` is a runtime error (exit 70).
+- **Redeclaration in the same scope:** static where detectable, otherwise runtime error.
+- **Shadowing:** allowed in nested scopes; the inner binding hides the outer until scope exit.
+- **Uninitialized variable:** impossible — every declaration requires an initializer.
+
+### Control flow and functions *(planned, Lab 5)*
+
+- **Logical operators return:** the last evaluated operand, not a coerced boolean *(implemented)*.
+- **Dangling else:** binds to the nearest unmatched `if`.
+- **Closure capture of a loop variable:** shared per loop (single binding reused). Per-iteration capture is deferred.
+- **Function with no `ret`:** returns `nil`.
+- **Arity mismatch:** runtime error with message `"expected N arguments but got M"` (exit 70).
 
 ### Native functions
 
+| Name | Arguments | Returns | Notes |
+| :--- | :--- | :--- | :--- |
+| `print` | 1 (any) | `nil` | Writes the printed form of the argument (see *Value printing*) to stdout followed by newline. |
+| `err` | 1 (any) | `nil` | Writes the printed form of the argument to stderr followed by newline. It does **not** raise a runtime error and does not change the exit code. |
 
-## Errors and diagnostics
+Reach them with the pipe: `expr -> print`, `"message" -> err`.
+
+Both return `nil`, and `--eval` and the REPL print the value of every expression, so `"hi" -> print` outputs `hi` and then `nil`.
+
+---
+
+Messages: `Expect expression.`, `Expect ')' after expression.`, `Invalid assignment target.`, `Expression nested too deeply.`
 
 Syntax errors:
 
@@ -295,6 +344,14 @@ Syntax errors:
 ```
 
 Messages: `Expect expression.`, `Expect ')' after expression.`, `Invalid assignment target.`, `Expression nested too deeply.`
+
+Runtime errors print a `[line N]` prefix, `Runtime error:` and a message to stderr:
+
+```
+[line 4] Runtime error: Division by zero.
+```
+
+The line is the line of the offending operator (or of the name, for variable errors). Messages: `Operand must be a number.`, `Operands must be numbers.`, `Operands must be two numbers or two strings.`, `Division by zero.`, `Undefined variable 'x'.`, `Cannot assign to immutable 'x'.`, `Can only pipe into a function.`, `Expression nested too deeply.`
 
 Lexical errors (`Invalid Char: @ at line: 2`, `Unterminated string at line: 5`, `Unterminated block comment at line: 3`) are reported on stderr. In file mode the output is a framed dump of the scanned tokens, with each error token shown as its message, and nothing is parsed:
 
@@ -313,6 +370,10 @@ An unreadable file prints `ERROR: cannot read '<path>': <reason>`. In the REPL o
 | file cannot be read | 65 |
 | runtime error | 70 |
 
+**File mode** stops at the first runtime error: earlier output stays, later expressions are not evaluated, and the exit code is 70. **REPL mode** prints the error and returns to the prompt; the rest of that line is skipped and earlier bindings are kept.
+
+**Deep nesting:** an expression nested deeper than the host stack allows is reported instead of crashing: a syntax error (65) from the parser, a runtime error (70) from the evaluator, and an `ERROR:` message with exit 65 when `--parse` prints it.
+
 Error recovery: after a parse error, the parser discards tokens up to the next `<>` **or** to a token that plausibly begins a new statement (`var`, `val`, `fn`, `if`, `while`, `ret`, `{`, `}`). One bad expression does not lose the rest of the file.
 
 ---
@@ -323,6 +384,11 @@ Error recovery: after a parse error, the parser discards tokens up to the next `
 | :--- | :--- | :--- | :--- |
 | `tests/lab1` | Scanner | sidecar | `--lex` |
 | `tests/lab2` | Parser | sidecar | `--parse` |
+| `tests/lab3` | Evaluator | inline | `--eval` |
+| `tests/lab4` | Context | inline | nil |
+| `tests/lab5` | Functions | inline | nil |
+
+`tests/lab4` and `tests/lab5` run `./run <file>` with no flag, which is not implemented yet.
 
 Run locally with:
 
@@ -435,4 +501,24 @@ prints `20` and then `nil`.
 - Error recovery: after a syntax error the parser skips to the next `<>` or to a statement-starting token (`var`, `val`, `fn`, `if`, `while`, `ret`, `{`, `}`). Syntax errors print as `[line N] Error at 'x': message` (or `at end`).
 - `--parse` output defined: prefix-parenthesized form, groupings as `(group …)`, numbers in float form, strings without quotes, one line per expression.
 - AST node types defined (`Literal`, `Variable`, `Unary`, `Binary`, `Grouping`, `Call`); the operator field stores the whole token so line numbers survive to runtime errors.
+- Statement grammar sketched for Lab 4 onward, with parenthesized conditions, brace blocks and `else` binding to the nearest `if`. The `call` rule is specified but not wired into `unary` yet.
 - Placeholder sections filled in: truthiness (only `false` and `nil` are falsey), equality (different types are never equal, `nil == nil` is true), scope, control flow and native functions.
+
+**Lab 3 (evaluator)** — decide language name
+
+- `nil` is lowercase everywhere (the keyword table and the casing note said uppercase).
+- `--lex` format changed from "lexemes on one line" to one `Token(...)` line per token including EOF; `col` is not printed.
+- `=`, `;`, `?` documented as tokens that the parser rejects, not scan errors; `,` and `.` documented as scan errors.
+- `!` documented as following truthiness (the operator notes said "negates booleans").
+- `Assign` node added to the AST table; `Binary` no longer covers the assignment family; `Call` marked planned.
+- The `call` grammar rule is marked planned and removed from the live expression grammar (it was never referenced by `unary`).
+- Value printing: numbers drop `.0` and never use scientific notation; strings print without quotes; functions print `<native fn>`. This replaces "5 prints 5.0" and "strings are quoted by print".
+- `err` writes to stderr and returns `nil`; it does not raise a runtime error. `print` and `err` accept any value.
+- Runtime error text updated to the real messages (`Division by zero.`, etc.); file-mode and REPL behavior, scan error dump, and unreadable-file exit code documented.
+- Truthiness: `if`/`while` conditions are tested for truthiness instead of raising an error for non-booleans.
+- Scope section split into implemented (one strict global environment, persistent in the REPL) and planned (declarations, shadowing).
+- The known limitations about REPL bindings, `5.0` printing and `--eval` function calls are replaced with the current ones.
+- Division-by-zero rationale, strict assignment and the `!` rationale added; the `x == false` negation line is removed.
+- Identifier rule documented as any Unicode letter, digit or underscore.
+- `<>` rule: at most one is consumed after an expression.
+- `./run <file>` documented as not implemented yet.
